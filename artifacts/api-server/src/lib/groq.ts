@@ -207,7 +207,7 @@ export async function extractBillWithGroq(
   const b64 = processedBuffer.toString("base64");
 
   const resp = await client.chat.completions.create({
-    model: "meta-llama/llama-4-scout-17b-16e-instruct",
+    model: process.env.GROQ_VISION_MODEL ?? "qwen/qwen3.8-27b", reasoning_effort: "none",
     messages: [
       {
         role: "user",
@@ -319,9 +319,9 @@ The letter must:
 Output ONLY the letter text. No preamble, no explanation.`;
 
   const response = await client.chat.completions.create({
-    model: "llama-3.3-70b-versatile",
+    model: process.env.GROQ_CHAT_MODEL ?? "openai/gpt-oss-120b",
     messages: [{ role: "user", content: prompt }],
-    max_tokens: 700,
+    max_tokens: 1500,
     temperature: 0.3,
   });
 
@@ -396,12 +396,12 @@ export async function askChatbot(
 
   const client = getClient();
   const response = await client.chat.completions.create({
-    model: "llama-3.3-70b-versatile",
+    model: process.env.GROQ_CHAT_MODEL ?? "openai/gpt-oss-120b",
     messages: [
       { role: "system", content: system },
       { role: "user", content: userMessage },
     ],
-    max_tokens: 450,
+    max_tokens: 1500,
   });
 
   const answer = response.choices[0]?.message?.content;
@@ -457,7 +457,7 @@ export async function extractMeterReading(
   const b64 = processedBuffer.toString("base64");
 
   const resp = await client.chat.completions.create({
-    model: "meta-llama/llama-4-scout-17b-16e-instruct",
+    model: process.env.GROQ_VISION_MODEL ?? "qwen/qwen3.8-27b", reasoning_effort: "none",
     messages: [
       {
         role: "user",
@@ -467,7 +467,7 @@ export async function extractMeterReading(
         ],
       },
     ],
-    max_tokens: 100,
+    max_tokens: 300,
     temperature: 0,
   });
 

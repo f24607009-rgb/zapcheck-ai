@@ -1,0 +1,26 @@
+{
+  "Baseline (yesterday)": {
+    "MAE": 4.355578130447418,
+    "RMSE": 6.325651221206344
+  },
+  "Linear Regression": {
+    "MAE": 4.108232021331787,
+    "RMSE": 5.434581455654569,
+    "ms_per_prediction": 0.007024884770070696,
+    "parameters": 14
+  },
+  "MLP": {
+    "MAE": 3.8345773220062256,
+    "RMSE": 5.157391970784033,
+    "ms_per_prediction": 0.0029308755623502873,
+    "parameters": 3009,
+    "train_seconds": 5.995636300001934
+  },
+  "LSTM": {
+    "MAE": 3.964725971221924,
+    "RMSE": 5.1840021681133495,
+    "ms_per_prediction": 0.010314285692121524,
+    "parameters": 5025,
+    "train_seconds": 2.3491313999984413
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "mu": 26.03814563251037,
+  "sd": 10.699680785462684,
+  "seq_len": 14,
+  "n_mlp_inputs": 13,
+  "n_seq_inputs": 5,
+  "best_epoch": {
+    "MLP": 7,
+    "LSTM": 8
+  }
+}
