@@ -13,6 +13,7 @@ import {
   X,
   Plug,
   Gauge,
+  Brain,
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ const NAV = [
   { href: "/analyze", label: "Analyze Bill", icon: FileSearch },
   { href: "/appliances", label: "Appliances", icon: Plug },
   { href: "/meter", label: "Meter Reading", icon: Gauge },
+  { href: "/forecast", label: "Forecast", icon: Brain },
   { href: "/history", label: "History", icon: History },
   { href: "/tariffs", label: "Tariffs", icon: Zap },
 ];

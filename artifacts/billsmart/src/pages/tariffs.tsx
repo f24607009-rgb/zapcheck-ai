@@ -23,7 +23,7 @@ export default function TariffsPage() {
       <div className="flex items-start gap-2 p-4 rounded-lg bg-blue-50 border border-blue-200 text-sm text-blue-800">
         <Info className="h-4 w-4 shrink-0 mt-0.5" />
         <div>
-          <span className="font-medium">Progressive tariff system:</span> Pakistan uses a slab-based system. You pay the higher rate only for units in that slab, not all units. The calculator uses these exact NEPRA-approved rates.
+          <span className="font-medium">Unprotected consumers:</span> All your units are billed at the rate of the slab your total units fall in, not step by step. A fixed charge per kW of sanctioned load is added.. The calculator uses these exact NEPRA-approved rates.
         </div>
       </div>
 
@@ -79,7 +79,7 @@ export default function TariffsPage() {
                       {name.replace(/_/g, " ")}
                     </p>
                     <p className="text-xl font-bold text-foreground">
-                      {name === "gst_percent" ? `${value}%` : `Rs. ${value}`}
+                      {name.endsWith("_percent") ? `${value}%` : name.endsWith("_kw") ? `${value} kW` : `Rs. ${value}`}
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
                       {name === "meter_rent" && "per month"}

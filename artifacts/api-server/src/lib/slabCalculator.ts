@@ -1,9 +1,18 @@
 import { db, tariffsTable, fixedChargesTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import {
+  estimateIescoBill,
+  type BillSettings,
+  type IescoEstimate,
+  type SlabRule,
+} from "./iescoBill";
 
 type SlabBreakdown = { label: string; units: number; rate: number; charge: number };
 
-type BillCalculation = {
+// The old field names are kept so the rest of the app keeps working:
+//   meterRent = fixed charges, fca = fuel surcharge + quarterly adjustment,
+//   subtotal = net electricity charges, gst = electricity duty + GST.
+export type BillCalculation = {
   units: number;
   energyCharges: number;
   meterRent: number;
@@ -12,6 +21,7 @@ type BillCalculation = {
   gst: number;
   totalBill: number;
   slabBreakdown: SlabBreakdown[];
+  detail: IescoEstimate;
 };
 
 type OverchargeResult = BillCalculation & {
@@ -22,103 +32,101 @@ type OverchargeResult = BillCalculation & {
   message: string;
 };
 
-let tariffCache: Array<{ label: string; min: number; max: number; rate: number }> | null = null;
-let chargesCache: Record<string, number> | null = null;
+type Config = { slabs: SlabRule[]; settings: BillSettings };
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+let cache: Config | null = null;
 
 export function invalidateCache(): void {
-  tariffCache = null;
-  chargesCache = null;
+  cache = null;
 }
 
-async function loadTariffs(): Promise<{
-  tariffs: Array<{ label: string; min: number; max: number; rate: number }>;
-  charges: Record<string, number>;
-}> {
-  if (tariffCache && chargesCache) {
-    return { tariffs: tariffCache, charges: chargesCache };
-  }
+async function loadConfig(): Promise<Config> {
+  if (cache) return cache;
 
-  const slabs = await db
+  const slabRows = await db
     .select()
     .from(tariffsTable)
     .where(eq(tariffsTable.isActive, true))
     .orderBy(tariffsTable.minUnits);
 
-  const charges = await db
+  const chargeRows = await db
     .select()
     .from(fixedChargesTable)
     .where(eq(fixedChargesTable.isActive, true));
 
-  tariffCache = slabs.map((s) => ({
+  const charges: Record<string, number> = {};
+  for (const c of chargeRows) charges[c.chargeName] = parseFloat(c.chargeValue);
+
+  // The fixed charge per kW of each slab is stored as fixed_per_kw_slab_1, _2, ...
+  const slabs: SlabRule[] = slabRows.map((s, i) => ({
     label: s.slabLabel,
     min: s.minUnits,
     max: s.maxUnits,
     rate: parseFloat(s.ratePerUnit),
+    fixedPerKw: charges[`fixed_per_kw_slab_${i + 1}`] ?? 0,
   }));
 
-  chargesCache = {};
-  for (const c of charges) {
-    chargesCache[c.chargeName] = parseFloat(c.chargeValue);
-  }
+  const settings: BillSettings = {
+    fcSurchargePerUnit: charges["fc_surcharge_per_unit"] ?? 3.23,
+    quarterlyAdjustmentPerUnit: charges["quarterly_adjustment_per_unit"] ?? 0.5194,
+    electricityDutyPercent: charges["electricity_duty_percent"] ?? 1.5,
+    gstPercent: charges["gst_percent"] ?? 18,
+    defaultSanctionedLoadKw: charges["default_sanctioned_load_kw"] ?? 2,
+  };
 
-  return { tariffs: tariffCache, charges: chargesCache };
+  cache = { slabs, settings };
+  return cache;
 }
 
-export async function calculateBill(units: number): Promise<BillCalculation | { error: string }> {
-  if (units <= 0) return { error: "Units must be greater than 0" };
-
-  const { tariffs, charges } = await loadTariffs();
-
-  if (!tariffs.length) return { error: "Tariff data not available. Please contact support." };
-
-  const meterRent = charges["meter_rent"] ?? 35;
-  const gstPct = charges["gst_percent"] ?? 17;
-  const fcaPerUnit = charges["fca_per_unit"] ?? 1.87;
-
-  let energy = 0;
-  const breakdown: SlabBreakdown[] = [];
-  let remaining = units;
-
-  for (const slab of tariffs) {
-    if (remaining <= 0) break;
-    const cap = slab.max - slab.min + 1;
-    const n = Math.min(remaining, cap);
-    const charge = n * slab.rate;
-    energy += charge;
-    breakdown.push({ label: slab.label, units: n, rate: slab.rate, charge: Math.round(charge * 100) / 100 });
-    remaining -= n;
-  }
-
-  const fca = Math.round(units * fcaPerUnit * 100) / 100;
-  const subtotal = energy + meterRent + fca;
-  const gst = Math.round(subtotal * gstPct / 100 * 100) / 100;
-  const totalBill = Math.round((subtotal + gst) * 100) / 100;
+export async function calculateBill(
+  units: number,
+  options: { sanctionedLoadKw?: number; otherAdjustments?: number } = {},
+): Promise<BillCalculation | { error: string }> {
+  const { slabs, settings } = await loadConfig();
+  const detail = estimateIescoBill(units, slabs, settings, options);
+  if ("error" in detail) return detail;
 
   return {
-    units,
-    energyCharges: Math.round(energy * 100) / 100,
-    meterRent,
-    fca,
-    subtotal: Math.round(subtotal * 100) / 100,
-    gst,
-    totalBill,
-    slabBreakdown: breakdown,
+    units: detail.units,
+    energyCharges: detail.energyCharges,
+    meterRent: detail.fixedCharges,
+    fca: round2(detail.fuelSurcharge + detail.quarterlyAdjustment),
+    subtotal: detail.netCharges,
+    gst: detail.taxes,
+    totalBill: detail.totalBill,
+    slabBreakdown: [
+      {
+        label: detail.slabLabel,
+        units: detail.units,
+        rate: detail.ratePerUnit,
+        charge: detail.energyCharges,
+      },
+    ],
+    detail,
   };
 }
 
-export async function checkOvercharge(units: number, billedAmount: number): Promise<OverchargeResult | { error: string }> {
+export async function checkOvercharge(
+  units: number,
+  billedAmount: number,
+): Promise<OverchargeResult | { error: string }> {
   const calc = await calculateBill(units);
   if ("error" in calc) return calc;
 
   const expected = calc.totalBill;
-  const diff = Math.round((billedAmount - expected) * 100) / 100;
+  const diff = round2(billedAmount - expected);
+  const over = diff > 50;
 
   return {
     ...calc,
     billedAmount,
     expectedAmount: expected,
     difference: diff,
-    isOvercharged: diff > 50,
-    message: diff > 50 ? `Overcharge of Rs. ${diff}` : "Bill amount looks correct",
+    isOvercharged: over,
+    message: over
+      ? `Billed amount is Rs. ${diff} higher than our estimate. Check your bill for FFCA, arrears or other adjustments, which this estimate does not include.`
+      : "Bill amount looks correct",
   };
 }

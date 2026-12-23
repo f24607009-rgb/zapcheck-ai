@@ -12,6 +12,7 @@ import MeterPage from "@/pages/meter";
 import HistoryPage from "@/pages/history";
 import TariffsPage from "@/pages/tariffs";
 import AppliancesPage from "@/pages/appliances";
+import ForecastPage from "@/pages/forecast";
 import ChatbotWidget from "@/components/ChatbotWidget";
 import Layout from "@/components/Layout";
 import { setBaseUrl, setAuthTokenGetter } from "@workspace/api-client-react";
@@ -51,6 +52,9 @@ function AppRoutes() {
         </Route>
         <Route path="/meter">
         <Layout><MeterPage /></Layout>
+        </Route>
+                <Route path="/forecast">
+          <Layout><ForecastPage /></Layout>
         </Route>
         <Route component={NotFound} />
       </Switch>

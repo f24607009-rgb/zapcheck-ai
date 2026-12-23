@@ -57,7 +57,38 @@ router.post("/bills/check", requireAuth, async (req, res): Promise<void> => {
     slabBreakdown: result.slabBreakdown,
   });
 });
+// ── Detailed bill estimate (used by the Meter Reading page) ──────────────
 
+router.post("/bills/estimate", requireAuth, async (req, res): Promise<void> => {
+  const units = Number(req.body?.units);
+  const sanctionedLoadKw =
+    req.body?.sanctionedLoadKw === undefined ? undefined : Number(req.body.sanctionedLoadKw);
+  const otherAdjustments =
+    req.body?.otherAdjustments === undefined ? 0 : Number(req.body.otherAdjustments);
+
+  if (!Number.isFinite(units) || units <= 0 || units > 100000) {
+    res.status(400).json({ error: "Units must be a number between 1 and 100000." });
+    return;
+  }
+  if (
+    sanctionedLoadKw !== undefined &&
+    (!Number.isFinite(sanctionedLoadKw) || sanctionedLoadKw <= 0 || sanctionedLoadKw > 100)
+  ) {
+    res.status(400).json({ error: "Sanctioned load must be between 0 and 100 kW." });
+    return;
+  }
+  if (!Number.isFinite(otherAdjustments) || otherAdjustments < 0 || otherAdjustments > 10000000) {
+    res.status(400).json({ error: "Other charges must be 0 or more." });
+    return;
+  }
+
+  const result = await calculateBill(units, { sanctionedLoadKw, otherAdjustments });
+  if ("error" in result) {
+    res.status(400).json({ error: result.error });
+    return;
+  }
+  res.json(result.detail);
+});
 // ── Bill image upload + AI validation ────────────────────────────────────
 
 router.post("/bills/upload", requireAuth, upload.single("file"), async (req, res): Promise<void> => {

@@ -425,15 +425,15 @@ Look at this image carefully. It should be a photo of an electricity meter showi
 Extract the meter reading (the number shown on the meter display or dials).
 
 Rules:
-- Only read the BLACK digits, ignore any RED digits at the end
+- On a digital meter, read the total energy in kWh (the cumulative number, often marked kWh). Ignore voltage, date, time and other values.
 - Read left to right
-- Ignore decimal points
+- Keep the decimal digits if the display shows them (for example 3263.07). On a dial meter, read only the black digits and ignore the red ones.
 
 Respond ONLY with this JSON, no explanation:
 {
   "success": true or false,
   "confidence": <0-100>,
-  "current_reading": <integer number or null>,
+  "current_reading": <number, with decimals if shown, or null>,
   "error": "<only if success is false>"
 }`;
 
