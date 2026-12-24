@@ -15,16 +15,7 @@ An electricity monitoring web app for Pakistani households. It reads the meter, 
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  U[User browser] --> W["Website (React, port 3000)"]
-  W --> A["API (Node + Express, port 8080)"]
-  W --> M["ML service (FastAPI + PyTorch, port 8000)"]
-  A --> D[("PostgreSQL")]
-  A --> G["Groq API (photo reading, chatbot)"]
-  M --> F[("Trained models: models/*.pt")]
-  UCI[("UCI household dataset")] -. training .-> M
-```
+![ZapCheck architecture](docs/architecture.png)
 
 More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
